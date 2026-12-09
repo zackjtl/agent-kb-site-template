@@ -1,0 +1,16 @@
+# Build output
+dist/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Logs & temp
+*.log
+tmp/
+.env
+.env.*

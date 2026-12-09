@@ -1,0 +1,32 @@
+---
+description: Vibe Coding Knowledge Base (<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>) mandatory sync rules for Markdown, unified-style HTML, Others (PDF/Word/PPT), and lastPush telemetry across all projects.
+alwaysApply: true
+---
+
+# Vibe KB Global Rule (Cursor)
+
+- **Central Knowledge Repo**: `https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>` (local clone: `D:\Git\vibe-kb` on Windows, `~/Git/vibe-kb` on macOS/Linux).
+- **Directory Layout**: Every project maps to `projects/<project-slug>/` (`project.json`, `README.md`, `*.md`, `*.html`, `*.pdf/*.docx/*.pptx`). Check existing folders first to avoid duplicates.
+- **Optional Project Overview Fields in `projects/<project-slug>/project.json` (include ONLY when applicable; omit if none — never write `"N/A"` or `"無"`)**:
+  - `repo` (Remote repo URL), `publishSite` (published site URL), `deployPlatforms` (string array, e.g. `["GitHub Pages", "Cloudflare Workers", "Vercel", "Railway", "Spaceship"]`), `techStack` (string array).
+- **Mandatory `lastPush` Metadata in `projects/<project-slug>/project.json`**:
+  - Whenever creating a new project OR pushing/updating documents, ALWAYS upsert `lastPush` in `project.json`:
+    - `agent`: `"Cursor"` (or current agent name)
+    - `environment`: `"local"` or `"cloud"`
+    - `machine`: local computer hostname (`hostname -s` / `$env:COMPUTERNAME`) if local, or `"Cloud VM"`
+    - `workspace`: local project Working Space path (`pwd`) if local
+    - `summary`: 1–2 concise Traditional Chinese sentences summarizing the project's latest status and push highlights (shown on the Project Overview page)
+    - `pushedAt`: ISO 8601 timestamp
+- **Mandatory Project Overview (`projects/<project-slug>/README.md`)**:
+  - Whenever creating a new project, ALWAYS create `projects/<project-slug>/README.md` as the Project Overview page (goals, architecture/stack, document index, current status).
+  - Whenever syncing to an existing project, check whether `projects/<project-slug>/README.md` exists; if missing, proactively create one and push it together.
+- **Sync Decision Policy**:
+  - **Auto-sync directly (without asking)**: User-requested knowledge docs (`.md`/`.html`), ADRs, architecture/design specs, API/DB schemas, post-mortems, milestone summaries, reusable SOPs, or updates to existing `vibe-kb` docs. Report the synced path briefly after pushing.
+  - **Ask once in one sentence**: Exploratory discussion notes or drafts when it is unclear if the user wants them permanently saved.
+  - **Never sync**: Passwords, API keys, tokens, `.env`, or private sensitive data.
+- **Unified HTML Style**:
+  - Whenever generating an HTML knowledge document, ALWAYS follow `vibe-kb/design-system/STYLE_GUIDE.md` and `vibe-kb/design-system/html-doc-template.html`.
+  - Link `../../design-system/vibe-theme.css` and `../../design-system/vibe-doc.js`, use Developer Console CSS tokens (`--bg-canvas`, `--accent-teal`, `--accent-amber`), and omit custom top navbars (`vibe-doc.js` injects one automatically outside iframe embed mode).
+- **Sync Command (run from your local project working space)**:
+  - macOS/Linux: `~/Git/vibe-kb/scripts/kb-sync.sh <project-slug> <file> --agent "Cursor" --summary "<專案最新情況簡述>"`
+  - Windows: `D:\Git\vibe-kb\scripts\kb-sync.ps1 -Project <project-slug> -File <file> -Agent "Cursor" -Summary "<專案最新情況簡述>"`

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vibe KB — Developer Knowledge Console</title>
+  <meta name="description" content="GitHub-based Vibe Coding Knowledge Base & unified Developer Console for AI Agents across all projects." />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0f12'/%3E%3Crect x='1' y='1' width='30' height='30' rx='6' fill='none' stroke='%232dd4bf' stroke-opacity='0.5' stroke-width='1.5'/%3E%3Cpath d='M9 11l5.5 5L9 21' fill='none' stroke='%232dd4bf' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cline x1='16.5' y1='21' x2='23' y2='21' stroke='%23f59e0b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Unified Design System -->
+  <link rel="stylesheet" href="./design-system/vibe-theme.css" />
+  <link rel="stylesheet" href="./console.css" />
+
+  <!-- Lightweight syntax highlighting (graceful fallback if offline) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/styles/github-dark-dimmed.min.css" />
+</head>
+<body>
+  <!-- Zero-Leak Private Authentication Gate (shown in private-github mode when locked) -->
+  <div id="auth-gate" class="auth-gate" hidden>
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-brand-row">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="3" width="20" height="18" rx="4" stroke="currentColor" stroke-width="1.7" />
+              <path d="M7.5 9.5L11 12.5L7.5 15.5" stroke="var(--accent-teal)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="13" y1="15.5" x2="17" y2="15.5" stroke="var(--accent-amber)" stroke-width="1.9" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-name" style="font-size:16px;">vibe-kb</span>
+          <span class="vibe-badge amber">PRIVATE</span>
+        </div>
+        <h1 class="auth-title">驗證 GitHub 帳號以解鎖知識庫</h1>
+        <p class="auth-subtitle">
+          本網站採用<strong>零外洩私有架構</strong>：公開 GitHub Pages 不含任何專案目錄或筆記內容。驗證你的 GitHub 權杖後，所有文件將由瀏覽器直接安全讀取你的私有倉庫。
+        </p>
+      </div>
+
+      <div id="auth-error" class="auth-error" hidden></div>
+
+      <!-- Mode A: 1-Click GitHub OAuth Login (Cloudflare Pages) -->
+      <div id="auth-oauth-panel" class="auth-oauth-panel" hidden>
+        <div class="auth-security-pills">
+          <span class="vibe-badge teal">GITHUB OAUTH 2.0</span>
+          <span class="vibe-badge">HTTPONLY COOKIE</span>
+          <span class="vibe-badge amber">WHITELIST ONLY</span>
+        </div>
+        <a id="auth-oauth-btn" class="vibe-btn primary auth-submit-btn auth-oauth-btn" href="/api/auth/login">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span>Sign in with GitHub →</span>
+        </a>
+        <p class="auth-oauth-note">
+          僅限白名單 GitHub 帳號存取；驗證後的權杖採 AES-256-GCM 加密並僅存於伺服器 <code>HttpOnly</code> Cookie，瀏覽器端不留存任何密鑰。
+        </p>
+      </div>
+
+      <!-- Mode B: Fine-grained PAT Unlock (GitHub Pages Fallback) -->
+      <div id="auth-pat-panel">
+        <form id="auth-gate-form" class="settings-form">
+          <div class="auth-grid-2">
+            <label class="field-label">
+              <span>Private Repository</span>
+              <input id="auth-repo-input" class="field-input" type="text" value="<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>" required />
+            </label>
+            <label class="field-label">
+              <span>Branch</span>
+              <input id="auth-branch-input" class="field-input" type="text" value="main" required />
+            </label>
+          </div>
+
+          <label class="field-label">
+            <span>GitHub Fine-grained Personal Access Token</span>
+            <div class="auth-token-row">
+              <input id="auth-pat-input" class="field-input" type="password" placeholder="github_pat_..." autocomplete="off" required />
+              <button id="auth-pat-toggle" class="vibe-btn sm" type="button" aria-label="Show or hide token">Show</button>
+            </div>
+          </label>
+
+          <label class="auth-remember-row">
+            <input id="auth-remember-checkbox" type="checkbox" checked />
+            <span>記住在此裝置的瀏覽器（取消勾選則關閉分頁自動鎖定）</span>
+          </label>
+
+          <button id="auth-submit-btn" class="vibe-btn primary auth-submit-btn" type="submit">
+            Unlock Private Console →
+          </button>
+        </form>
+
+        <details class="auth-help">
+          <summary>如何建立最安全的單一倉庫 Fine-grained PAT？（約 30 秒）</summary>
+          <ol>
+            <li>前往 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained Personal Access Tokens ↗</a></li>
+            <li><strong>Repository access</strong> 選 <code>Only select repositories</code> → 只勾選 <code><YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO></code></li>
+            <li><strong>Repository permissions</strong> → <code>Contents</code> 設為 <code>Read and write</code>（僅瀏覽可設 Read-only）</li>
+            <li>點選 Generate token 並貼到上方欄位；Token 只存在你本機瀏覽器，絕不會傳送給任何第三方。</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div id="app" class="console-app">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="console-sidebar" aria-label="Knowledge Base Navigation">
+      <div class="sidebar-brand">
+        <a href="#/" class="brand-link" id="brand-home-link">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="3" width="20" height="18" rx="4" stroke="currentColor" stroke-width="1.7" />
+              <path d="M7.5 9.5L11 12.5L7.5 15.5" stroke="var(--accent-teal)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="13" y1="15.5" x2="17" y2="15.5" stroke="var(--accent-amber)" stroke-width="1.9" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-name">vibe-kb</span>
+          <span id="brand-mode-tag" class="brand-tag">CONSOLE</span>
+        </a>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button id="refresh-kb-btn" class="icon-btn" type="button" title="Refresh latest commits from GitHub" hidden>↻</button>
+          <button id="mobile-close-btn" class="icon-btn mobile-only" type="button" aria-label="Close sidebar">✕</button>
+        </div>
+      </div>
+
+      <!-- Command Palette Trigger -->
+      <div class="sidebar-search-wrap">
+        <button id="cmd-trigger-btn" class="cmd-trigger" type="button" aria-label="Open Command Palette">
+          <span class="cmd-trigger-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Search docs...</span>
+          </span>
+          <kbd>⌘K</kbd>
+        </button>
+      </div>
+
+      <!-- Primary Views -->
+      <nav class="sidebar-nav-primary">
+        <a href="#/" class="nav-item" data-route="home">
+          <span class="nav-icon">◈</span>
+          <span>Overview</span>
+        </a>
+        <a href="#/docs" class="nav-item" data-route="docs">
+          <span class="nav-icon">≡</span>
+          <span>All Documents</span>
+          <span id="total-docs-pill" class="nav-count">0</span>
+        </a>
+        <button id="new-md-nav-btn" class="nav-item nav-item-btn" type="button">
+          <span class="nav-icon" style="color:var(--accent-teal);">+</span>
+          <span>New Markdown</span>
+        </button>
+      </nav>
+
+      <!-- Type Filter Segmented Control -->
+      <div class="sidebar-filter-bar" role="group" aria-label="Filter by document type">
+        <button type="button" class="filter-chip active" data-type="all">All</button>
+        <button type="button" class="filter-chip" data-type="md">MD</button>
+        <button type="button" class="filter-chip" data-type="html">HTML</button>
+        <button type="button" class="filter-chip" data-type="other">Others</button>
+      </div>
+
+      <!-- Projects Tree -->
+      <div class="sidebar-section-header">
+        <span>PROJECTS</span>
+        <div class="sidebar-section-actions">
+          <button id="toggle-all-projects-btn" class="sidebar-toggle-all-btn" type="button" title="展開或收折所有專案檔案清單">展開全部</button>
+          <span id="project-count-label" class="mono-muted">0</span>
+        </div>
+      </div>
+      <div class="sidebar-filter-input-wrap">
+        <input id="sidebar-project-filter" type="search" class="sidebar-mini-input" placeholder="Filter projects..." autocomplete="off" />
+      </div>
+      <div id="project-tree" class="project-tree" role="tree"></div>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <button id="theme-toggle-btn" class="footer-btn" type="button" title="Toggle Dark / Light Theme">
+          <span id="theme-toggle-label">☀ Light</span>
+        </button>
+        <button id="gh-token-btn" class="footer-btn" type="button" title="Configure GitHub PAT">
+          <span id="gh-token-dot" class="token-dot"></span>
+          <span>GitHub</span>
+        </button>
+        <button id="sync-help-btn" class="footer-btn" type="button" title="Sync & Agent Shortcuts (?)">
+          <span>SOP</span>
+        </button>
+        <button id="lock-console-btn" class="footer-btn" type="button" title="Lock & clear token from browser" hidden>
+          <span>Lock</span>
+        </button>
+        <a id="repo-link-footer" class="footer-btn" href="https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>" target="_blank" rel="noopener noreferrer" title="Open GitHub Repository">
+          <span>Repo ↗</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="console-main">
+      <!-- Top Context Bar -->
+      <header class="console-topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" type="button" aria-label="Open navigation">☰</button>
+          <nav id="breadcrumb" class="topbar-breadcrumb" aria-label="Breadcrumb"></nav>
+        </div>
+        <div class="topbar-right">
+          <div id="topbar-actions" class="topbar-actions"></div>
+          <div id="prompt-menu-wrap" class="prompt-menu-wrap">
+            <button id="prompt-menu-btn" class="vibe-btn sm prompt-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="一鍵複製 AI Agent 快速規則 Prompt">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Prompts ▾</span>
+            </button>
+            <div id="prompt-popover" class="prompt-popover" hidden role="menu" aria-label="Agent Quick Copy Prompts">
+              <div class="prompt-popover-head">
+                <span class="vibe-badge teal">AGENT PROMPTS</span>
+                <span class="prompt-popover-sub">點選即複製（指向 SKILL.md）</span>
+              </div>
+              <button class="prompt-stage-btn" type="button" role="menuitem" data-prompt-stage="install">
+                <div class="prompt-stage-top">
+                  <span class="prompt-stage-num">01</span>
+                  <span class="prompt-stage-name">拉取 &amp; 安裝 Skill</span>
+                  <span class="prompt-copy-tag">Copy</span>
+                </div>
+                <div class="prompt-stage-desc">首次設定：拉取知識庫、讀 SKILL.md 並安裝跨工具規則</div>
+              </button>
+              <button class="prompt-stage-btn" type="button" role="menuitem" data-prompt-stage="sync">
+                <div class="prompt-stage-top">
+                  <span class="prompt-stage-num">02</span>
+                  <span class="prompt-stage-name">同步知識文件</span>
+                  <span class="prompt-copy-tag">Copy</span>
+                </div>
+                <div class="prompt-stage-desc">日常上傳：依 SKILL.md 同步文件並更新 lastPush</div>
+              </button>
+              <button class="prompt-stage-btn" type="button" role="menuitem" data-prompt-stage="html">
+                <div class="prompt-stage-top">
+                  <span class="prompt-stage-num amber">03</span>
+                  <span class="prompt-stage-name">產出統一風格 HTML</span>
+                  <span class="prompt-copy-tag">Copy</span>
+                </div>
+                <div class="prompt-stage-desc">互動圖解：依 STYLE_GUIDE.md 產出統一風格 HTML 並推送</div>
+              </button>
+              <button class="prompt-stage-btn" type="button" role="menuitem" data-prompt-stage="full">
+                <div class="prompt-stage-top">
+                  <span class="prompt-stage-num">ALL</span>
+                  <span class="prompt-stage-name">完整整合版</span>
+                  <span class="prompt-copy-tag">Copy</span>
+                </div>
+                <div class="prompt-stage-desc">新對話一次到位：拉取倉庫、閱讀規則並依規範同步</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dynamic Viewport -->
+      <main id="viewport" class="console-viewport" tabindex="-1">
+        <div class="loading-state">
+          <span class="pulse-dot"></span>
+          <span>Loading knowledge manifest...</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Cmd+K / Ctrl+K) -->
+  <div id="cmd-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-label="Search Knowledge Base">
+    <div class="cmd-dialog">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="cmd-input" type="text" placeholder="Search projects, titles, tags, or full text..." autocomplete="off" spellcheck="false" />
+        <kbd>ESC</kbd>
+      </div>
+      <div id="cmd-results" class="cmd-results"></div>
+      <div class="cmd-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>ESC</kbd> close</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Write Settings Modal -->
+  <div id="gh-settings-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-label="GitHub Direct Edit Settings">
+    <div class="help-dialog">
+      <div class="help-dialog-header">
+        <div>
+          <span class="vibe-badge teal">IN-BROWSER COMMIT</span>
+          <h2 style="margin:6px 0 0;font-size:18px;">GitHub 站內直接儲存設定</h2>
+        </div>
+        <button id="gh-settings-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="help-dialog-body">
+        <p style="margin-top:0;color:var(--text-secondary);font-size:13.5px;">
+          設定僅限本倉庫的 <strong>Fine-grained Personal Access Token</strong>（權限只需 <code>Contents: Read and write</code>），即可在 GitHub Pages 上直接編輯與新增 <code>.md</code> 並 commit 回倉庫。Token 只保存在你目前瀏覽器的 <code>localStorage</code>，絕不會傳送給任何第三方伺服器。
+        </p>
+
+        <form id="gh-settings-form" class="settings-form">
+          <label class="field-label">
+            <span>Repository (owner/repo)</span>
+            <input id="gh-repo-input" class="field-input" type="text" placeholder="<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>" required />
+          </label>
+          <label class="field-label">
+            <span>Branch</span>
+            <input id="gh-branch-input" class="field-input" type="text" placeholder="main" required />
+          </label>
+          <label class="field-label">
+            <span>GitHub Fine-grained PAT</span>
+            <input id="gh-pat-input" class="field-input" type="password" placeholder="github_pat_..." autocomplete="off" />
+          </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;">
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono);font-size:12px;">建立 Fine-grained PAT ↗</a>
+            <div style="display:flex;gap:8px;">
+              <button id="gh-pat-clear-btn" class="vibe-btn sm" type="button">Clear Token</button>
+              <button class="vibe-btn primary sm" type="submit">Save & Verify</button>
+            </div>
+          </div>
+        </form>
+        <div id="gh-settings-status" class="settings-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Markdown Document Modal -->
+  <div id="new-doc-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-label="Create New Markdown Document">
+    <div class="help-dialog">
+      <div class="help-dialog-header">
+        <div>
+          <span class="vibe-badge teal">NEW MARKDOWN</span>
+          <h2 style="margin:6px 0 0;font-size:18px;">建立新的 Markdown 知識文件</h2>
+        </div>
+        <button id="new-doc-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="help-dialog-body">
+        <form id="new-doc-form" class="settings-form">
+          <label class="field-label">
+            <span>專案目錄 (projects/&lt;slug&gt;/)</span>
+            <input id="new-doc-project" class="field-input" type="text" list="existing-projects-datalist" placeholder="例如：vibe-kb 或新專案名稱" required />
+            <datalist id="existing-projects-datalist"></datalist>
+          </label>
+          <label class="field-label">
+            <span>檔名 (.md)</span>
+            <input id="new-doc-filename" class="field-input" type="text" placeholder="例如：2026-12-07-api-design.md" required />
+          </label>
+          <label class="field-label">
+            <span>文件標題</span>
+            <input id="new-doc-title" class="field-input" type="text" placeholder="例如：API 設計決策與資料結構" required />
+          </label>
+          <label class="field-label">
+            <span>標籤 (逗號分隔，選填)</span>
+            <input id="new-doc-tags" class="field-input" type="text" placeholder="architecture, spec, notes" />
+          </label>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+            <button id="new-doc-cancel-btn" class="vibe-btn sm" type="button">Cancel</button>
+            <button class="vibe-btn primary sm" type="submit">Open in Editor →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sync SOP & Shortcuts Modal (?) -->
+  <div id="help-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-label="Sync SOP and Shortcuts">
+    <div class="help-dialog">
+      <div class="help-dialog-header">
+        <div>
+          <span class="vibe-badge teal">AGENT SYNC SOP</span>
+          <h2 style="margin:6px 0 0;font-size:18px;">Vibe KB 同步規則與快速指令</h2>
+        </div>
+        <button id="help-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="help-dialog-body">
+        <p style="margin-top:0;color:var(--text-secondary);font-size:13.5px;">
+          每個資料夾 <code>projects/&lt;project&gt;/</code> 對應一個專案。推送文件到 <code>main</code> 後，Console 重新整理即可立即看到最新版本。
+        </p>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <div class="help-section-title" style="margin:0;">給任意 AI Agent 的一鍵規則 Prompt</div>
+          <button id="sop-copy-prompt-btn" class="vibe-btn primary sm" type="button">Copy Agent Prompt</button>
+        </div>
+
+        <div class="help-section-title">本機快速同步（自動帶入電腦名稱與本地目錄）</div>
+        <pre class="help-code"><code># macOS / Linux
+~/Git/vibe-kb/scripts/kb-sync.sh &lt;project-slug&gt; ./doc.md --agent "Antigravity" --summary "最新進度簡述"
+
+# Windows PowerShell
+D:\Git\vibe-kb\scripts\kb-sync.ps1 -Project &lt;project-slug&gt; -File .\doc.md -Agent "Antigravity" -Summary "最新進度簡述"</code></pre>
+
+        <div class="help-section-title">AI Agent 自動判斷規則</div>
+        <ul class="help-list">
+          <li><strong>自動直接同步</strong>：架構決策 (ADR)、系統規格、API/DB Schema、里程碑總結、除錯根因報告、使用者主動要求建立的 MD / HTML 文件。</li>
+          <li><strong>一句話詢問確認</strong>：討論中的草稿、腦力激盪筆記或臨時整理。</li>
+          <li><strong>嚴禁同步</strong>：密鑰、Token、密碼、<code>.env</code> 或個人隱私資訊。</li>
+        </ul>
+
+        <div class="help-section-title">鍵盤快捷鍵</div>
+        <div class="shortcut-grid">
+          <div><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> 全文搜尋</div>
+          <div><kbd>/</kbd> 快速聚焦搜尋</div>
+          <div><kbd>e</kbd> 編輯目前 Markdown</div>
+          <div><kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd> 儲存並 Commit</div>
+          <div><kbd>?</kbd> 開啟同步 SOP</div>
+          <div><kbd>t</kbd> 切換亮／暗主題</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Optional CDN Enhancers (Console has built-in fallback if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
+  <script type="module" src="./console.js"></script>
+</body>
+</html>

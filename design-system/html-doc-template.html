@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件標題 — Vibe KB</title>
+  <meta name="description" content="一句話摘要此份 HTML 知識文件的用途與核心結論。" />
+  <!-- Required metadata for Vibe KB Console indexing & navigation -->
+  <meta name="vibe-project" content="PROJECT_SLUG" />
+  <meta name="vibe-date" content="YYYY-MM-DD" />
+  <meta name="vibe-tags" content="architecture,guide" />
+  <meta name="vibe-kb-root" content="../../" />
+
+  <!-- Unified Developer Console Design System -->
+  <link rel="stylesheet" href="../../design-system/vibe-theme.css" />
+  <script src="../../design-system/vibe-doc.js" defer></script>
+</head>
+<body class="vibe-html-doc">
+  <main class="vibe-doc-shell">
+    <article class="vibe-prose">
+      <header class="vibe-doc-header">
+        <div class="vibe-doc-meta">
+          <span class="vibe-badge html">HTML</span>
+          <span>PROJECT_SLUG</span>
+          <span>•</span>
+          <span>YYYY-MM-DD</span>
+        </div>
+        <h1 class="vibe-doc-title">文件主標題</h1>
+        <p class="vibe-doc-subtitle">簡短說明這份知識文件的背景、解決的問題與重點結論。</p>
+      </header>
+
+      <div class="vibe-kpi-row">
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Key Metric</div>
+          <div class="vibe-kpi-value teal">99.9%</div>
+          <div class="vibe-kpi-sub">簡短輔助說明</div>
+        </div>
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Latency</div>
+          <div class="vibe-kpi-value amber">14 ms</div>
+          <div class="vibe-kpi-sub">P95 指標</div>
+        </div>
+      </div>
+
+      <h2>背景與目標</h2>
+      <p>在這裡撰寫清楚、精煉的技術說明，混用英文術語與繁體中文時可直接搭配 <code>inline code</code>。</p>
+
+      <div class="vibe-callout info">
+        <div class="vibe-callout-title">Note</div>
+        <p>使用 <code>.vibe-callout</code> 搭配 <code>info</code> / <code>tip</code> / <code>warning</code> / <code>danger</code> 呈現重點提示。</p>
+      </div>
+
+      <h2>架構與核心設計</h2>
+      <div class="vibe-grid-2">
+        <div class="vibe-card">
+          <h3 class="vibe-card-title">模組 A</h3>
+          <p class="vibe-card-desc">說明此模組職責、輸入輸出與關鍵決策。</p>
+        </div>
+        <div class="vibe-card">
+          <h3 class="vibe-card-title">模組 B</h3>
+          <p class="vibe-card-desc">說明此模組職責、輸入輸出與關鍵決策。</p>
+        </div>
+      </div>
+
+      <h2>實作步驟</h2>
+      <ol class="vibe-steps">
+        <li class="vibe-step">
+          <div class="vibe-step-num">1</div>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">第一步驟</div>
+            <p>具體指令或操作說明。</p>
+          </div>
+        </li>
+        <li class="vibe-step">
+          <div class="vibe-step-num">2</div>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">第二步驟</div>
+            <p>驗證方式與預期結果。</p>
+          </div>
+        </li>
+      </ol>
+
+      <pre data-filename="example.sh"><code class="language-bash">npm run build
+</code></pre>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+name = "agent-kb-site"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+GITHUB_REPO = "<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>"
+GITHUB_BRANCH = "main"
+ALLOWED_GITHUB_USER = "<YOUR_GITHUB_USERNAME>"

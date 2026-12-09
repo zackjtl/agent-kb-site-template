@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Knowledge Base Site Template 互動式系統圖解</title>
+  <meta name="description" content="以全站統一 Developer Console 設計系統撰寫的互動式架構圖解範例，展示亮／暗主題同步、寬版面與互動元件。" />
+  <meta name="vibe-project" content="demo-project" />
+  <meta name="vibe-date" content="2026-12-09" />
+  <meta name="vibe-tags" content="demo,architecture,interactive" />
+  <meta name="vibe-kb-root" content="../../" />
+  <link rel="stylesheet" href="../../design-system/vibe-theme.css" />
+  <script src="../../design-system/vibe-doc.js" defer></script>
+</head>
+<body class="vibe-html-doc">
+  <main class="vibe-doc-shell">
+    <article class="vibe-prose">
+      <header class="vibe-doc-header">
+        <div class="vibe-doc-meta">
+          <span class="vibe-badge html">HTML</span>
+          <span>demo-project</span>
+          <span>•</span>
+          <span>2026-12-09</span>
+        </div>
+        <h1 class="vibe-doc-title">Agent Knowledge Base Site Template 互動圖解</h1>
+        <p class="vibe-doc-subtitle">
+          這份文件示範 AI Agent 依據 <code>design-system/STYLE_GUIDE.md</code> 產出的標準 HTML 知識文件：
+          共用 <code>vibe-theme.css</code> + <code>vibe-doc.js</code>，自動與 Console 同步亮／暗模式、生成右側 TOC 並使用 1600px 寬版面。
+        </p>
+      </header>
+
+      <div class="vibe-kpi-row">
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Zero Dependencies</div>
+          <div class="vibe-kpi-value teal">0</div>
+          <div class="vibe-kpi-sub">純 Node.js + Vanilla SPA</div>
+        </div>
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Public Data Leak</div>
+          <div class="vibe-kpi-value green">0 B</div>
+          <div class="vibe-kpi-sub">OAuth 模式不打包 projects/</div>
+        </div>
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Doc Formats</div>
+          <div class="vibe-kpi-value amber">3</div>
+          <div class="vibe-kpi-sub">MD · Unified HTML · Others</div>
+        </div>
+        <div class="vibe-kpi">
+          <div class="vibe-kpi-label">Max Download</div>
+          <div class="vibe-kpi-value">100 MB</div>
+          <div class="vibe-kpi-sub">PDF / Word / PPT 串流下載</div>
+        </div>
+      </div>
+
+      <h2>三種運作模式比較</h2>
+      <div class="vibe-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模式</th>
+              <th>建置指令</th>
+              <th>認證方式</th>
+              <th>適用場景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Local Dev</strong></td>
+              <td><code>npm run dev</code></td>
+              <td>本機免登入</td>
+              <td>本機即時預覽與直接寫入磁碟編輯 Markdown</td>
+            </tr>
+            <tr>
+              <td><strong>Cloudflare Workers OAuth（推薦）</strong></td>
+              <td><code>npm run build:oauth</code></td>
+              <td>GitHub OAuth 2.0 + 單人白名單</td>
+              <td>Private Repo 零資料外洩、一鍵登入、支援 100 MB 串流下載</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Pages Private Shell</strong></td>
+              <td><code>npm run build:private</code></td>
+              <td>瀏覽器端單倉 Fine-grained PAT</td>
+              <td>純靜態託管、不需額外 Cloudflare 帳戶</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>AI Agent 同步決策矩陣</h2>
+      <div class="vibe-tabs">
+        <div class="vibe-tab-list" role="tablist">
+          <button class="vibe-tab-btn active" type="button" data-tab="tier1">Tier 1 · 自動同步</button>
+          <button class="vibe-tab-btn" type="button" data-tab="tier2">Tier 2 · 一句詢問</button>
+          <button class="vibe-tab-btn" type="button" data-tab="tier3">Tier 3 · 嚴禁同步</button>
+        </div>
+        <div class="vibe-tab-panel active" data-tab="tier1">
+          <p>使用者明確要求產出知識文件，或開發過程產出高價值長期文件（ADR、系統規格、API/DB Schema、Post-mortem、Runbook、更新既有文件）時，AI Agent 直接寫入對應 <code>projects/&lt;slug&gt;/</code>、更新 <code>lastPush</code> 並推送。</p>
+        </div>
+        <div class="vibe-tab-panel" data-tab="tier2">
+          <p>探索性草稿、臨時比較表或腦力激盪筆記，在工作段落結束時用一句話簡短詢問是否要同步至知識庫。</p>
+        </div>
+        <div class="vibe-tab-panel" data-tab="tier3">
+          <p>嚴禁同步任何 API Key、Token、密碼、<code>.env</code>、私鑰與個人敏感隱私資料。</p>
+        </div>
+      </div>
+
+      <h2>四步驟上線流程</h2>
+      <ol class="vibe-steps">
+        <li class="vibe-step">
+          <span class="vibe-step-num">1</span>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">Use this template 建立 Private Repo</div>
+            <p>從 <code>agent-kb-site-template</code> 建立屬於你自己的私有倉庫，完整隔離私人與工作筆記。</p>
+          </div>
+        </li>
+        <li class="vibe-step">
+          <span class="vibe-step-num">2</span>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">執行 <code>npm run init</code> 一鍵個人化</div>
+            <p>自動將帳號、倉庫名稱與 Cloudflare Worker 名稱寫入設定與跨 Agent Skill，並產生 <code>SESSION_SECRET</code>。</p>
+          </div>
+        </li>
+        <li class="vibe-step">
+          <span class="vibe-step-num">3</span>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">連接 Cloudflare Workers + GitHub OAuth</div>
+            <p>設定建置指令 <code>npm run build:oauth</code>、部署指令 <code>npx wrangler deploy</code> 與 3 組 OAuth Secret。</p>
+          </div>
+        </li>
+        <li class="vibe-step">
+          <span class="vibe-step-num">4</span>
+          <div class="vibe-step-body">
+            <div class="vibe-step-title">安裝 Skill 並複製頂部 <code>Prompts ▾</code> 給 Agent</div>
+            <p>之後在任何專案開發，AI Agent 都會自動依規範同步文件、補建 Project Overview 並更新最新狀態。</p>
+          </div>
+        </li>
+      </ol>
+    </article>
+  </main>
+</body>
+</html>

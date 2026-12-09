@@ -1,0 +1,18 @@
+{
+  "name": "agent-kb-site-template",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent Knowledge Base Site Template — GitHub-native Vibe Coding Knowledge Base & Developer Console for AI Agents",
+  "scripts": {
+    "init": "node scripts/init.mjs",
+    "build": "node scripts/build.mjs",
+    "build:private": "node scripts/build.mjs --private-shell",
+    "build:oauth": "node scripts/build.mjs --oauth",
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/build.mjs --check"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

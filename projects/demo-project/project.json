@@ -1,0 +1,17 @@
+{
+  "name": "Demo Project",
+  "description": "Agent Knowledge Base Site Template 內建的公開示範專案，展示 Project Overview、選填專案欄位、lastPush 遙測、Markdown（含 Mermaid）與統一風格互動 HTML 文件。",
+  "status": "active",
+  "tags": ["demo", "template", "knowledge-base", "ai-agents"],
+  "repo": "https://github.com/zackjtl/agent-kb-site-template",
+  "deployPlatforms": ["Cloudflare Workers", "GitHub Pages"],
+  "techStack": ["Vanilla JS (SPA)", "Node.js", "Cloudflare Workers", "GitHub OAuth 2.0"],
+  "lastPush": {
+    "agent": "Antigravity",
+    "environment": "cloud",
+    "machine": "Template Generator",
+    "workspace": "",
+    "summary": "初始化 Agent Knowledge Base Site Template 公開示範專案，可直接於本機執行 npm run dev 預覽所有功能（初始化後可自由刪除本目錄）。",
+    "pushedAt": "2026-12-09T00:00:00Z"
+  }
+}
