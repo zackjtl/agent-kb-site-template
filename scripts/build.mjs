@@ -148,13 +148,22 @@ function extractHtmlMeta(raw, fallbackTitle) {
   };
 
   const cleanTag = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  const rawTitle = h1Match ? cleanTag(h1Match[1]) : titleMatch ? cleanTag(titleMatch[1]).replace(/\s*[—–-]\s*Vibe KB$/i, '') : fallbackTitle;
+  const prettyFallback =
+    String(fallbackTitle || '')
+      .replace(/^\d{4}-\d{2}-\d{2}[-_\s]*/, '')
+      .trim() || fallbackTitle;
+  const rawTitle = h1Match
+    ? cleanTag(h1Match[1])
+    : titleMatch
+      ? cleanTag(titleMatch[1]).replace(/\s*[—–-]\s*Vibe KB$/i, '')
+      : prettyFallback;
   const tags = getMeta('vibe-tags')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const plainText = raw
+  const bodyOnly = raw.replace(/<head[\s\S]*?<\/head>/gi, ' ');
+  const plainText = bodyOnly
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
@@ -174,7 +183,7 @@ function extractHtmlMeta(raw, fallbackTitle) {
       : 'document';
 
   return {
-    title: rawTitle || fallbackTitle,
+    title: rawTitle || prettyFallback,
     description: getMeta('description') || plainText.slice(0, 170),
     date: getMeta('vibe-date') || '',
     tags,
@@ -442,14 +451,19 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
             title,
             content: plain.slice(0, 14000),
           });
-        } else if (ext === '.html') {
+        } else if (ext === '.html' || ext === '.htm') {
+          const isHelperWidget =
+            /(?:^|\/)_widgets\//i.test(file.relPath) || /\.widget\.html?$/i.test(file.relPath);
+          if (isHelperWidget) {
+            if (writeProjectContent) {
+              const rawWidget = fs.readFileSync(file.absPath, 'utf8');
+              fs.writeFileSync(distFileAbs, normalizeHtmlForDist(rawWidget, slug, file.relPath, assetHashes), 'utf8');
+            }
+            continue;
+          }
+
           const raw = fs.readFileSync(file.absPath, 'utf8');
           const htmlInfo = extractHtmlMeta(raw, path.basename(file.relPath, ext));
-          if (!htmlInfo.usesTheme && !htmlInfo.usesTokens && htmlInfo.layout !== 'canvas') {
-            warnings.push(
-              `HTML doc projects/${slug}/${file.relPath} does not link design-system/vibe-theme.css`
-            );
-          }
 
           if (writeProjectContent) {
             const normalized = normalizeHtmlForDist(raw, slug, file.relPath, assetHashes);

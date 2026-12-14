@@ -130,12 +130,15 @@ summary: 一句話摘要此文件核心內容
 ```
 
 - 支援 GitHub Callouts（`> [!NOTE]`、`> [!TIP]`、`> [!WARNING]`、`> [!CAUTION]`）、Mermaid 圖表（```` ```mermaid ````）與 `[[wikilinks]]`（同專案用 `[[檔名]]`，跨專案用 `[[project-slug/檔名]]`）。
+- **內嵌互動 HTML Widget**：若文章以文字為主、僅局部需要互動圖表或計算器，**優先留在 `.md`**，直接在段落插入：
+  - 行內區塊：```` ```html-embed ````（或 ```` ```html-widget ````，自動繼承 `vibe-tokens.css`、同步亮／暗模式並自動調整高度；首行可選填 `<!-- vibe-widget: title=標題; height=280 -->`）。
+  - 外部檔嵌入：`![[widget.html]]` 或 `![[_widgets/calc.html]]`（放在 `_widgets/` 或命名 `*.widget.html` 不會出現在左側欄文件樹）。
 - 更新既有文件時，先讀取原檔並在原結構上增補；追加歷程時新增 `## YYYY-MM-DD 更新` 小節，不隨意覆蓋使用者手寫內容。
 - 每新增重要文件，順手在該專案 `README.md` 的索引列加上一行。
 
-## 5. HTML 類型知識文件與靜態資源規範
+## 5. HTML 類型知識文件與靜態資源規範（漸進增強）
 
-當使用者要求產生 **HTML 類型的知識文件**時，依內容性質二選一（完整範例見 `design-system/STYLE_GUIDE.md` 與 `design-system/html-doc-template.html`）：
+Console 寬容接收 `projects/<slug>/` 下任何標準 `.html`（自動推斷專案、標題與摘要，無強制報錯門檻）。產出新 HTML 時依內容性質選用以下模式（詳見 `design-system/STYLE_GUIDE.md`）：
 
 ### 模式 A：Document Mode（預設，適合技術報告、圖解說明、規格書）
 1. 在 `<head>` 引入共用樣式與執行腳本（位於 `projects/<slug>/<doc>.html` 時固定為 `../../`）：

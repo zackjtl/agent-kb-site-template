@@ -25,7 +25,9 @@ Follow the complete specification in `skills/vibe-kb/SKILL.md`.
   - Directly sync high-value docs (ADRs, specs, architecture notes, post-mortems, runbooks, user-requested `.md`/`.html` docs) without asking, and report the synced path in 1–2 sentences.
   - For exploratory discussion `.md` drafts, ask once in one sentence whether to sync to `vibe-kb`.
   - Never sync credentials, tokens, `.env`, or secrets.
-- **HTML Knowledge Docs & Relative Assets**:
+- **HTML Knowledge Docs, Embedded Widgets & Relative Assets (Progressive Enhancement)**:
+  - Any standard `.html` works out of the box (project/title/excerpt auto-inferred).
+  - **Markdown Embedded Widgets**: When an article is mostly prose with an interactive snippet, keep it in `.md` and use ```` ```html-embed ```` or `![[_widgets/name.html]]` (`_widgets/` & `*.widget.html` won't clutter the sidebar).
   - **Document Mode (default)**: Use `design-system/vibe-theme.css` + `design-system/vibe-doc.js` following `design-system/STYLE_GUIDE.md`.
   - **Canvas / Freeform Mode**: Add `<meta name="vibe-layout" content="canvas" />` for dashboards, slides, UI prototypes, or freeform visuals (optionally link `design-system/vibe-tokens.css` for theme tokens only).
   - **Relative Assets**: Store images/diagrams/data under `projects/<project-slug>/assets/` and link via `./assets/...` in Markdown or HTML (proxied through OAuth `/api/kb/asset` automatically).

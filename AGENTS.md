@@ -25,9 +25,11 @@ All AI coding agents operating on this repository or syncing documentation from 
    - **Auto-sync directly (no need to ask)** when the user explicitly requests documentation, or when producing durable engineering artifacts (ADRs, specs, API/DB schemas, post-mortems, milestone summaries, runbooks, or updating existing `vibe-kb` docs).
    - **Ask once in one sentence** for exploratory drafts, brainstorms, or temporary discussion notes.
    - **Never sync** secrets, API keys, tokens, `.env` values, or personal sensitive data.
-5. **HTML Knowledge Docs & Static Assets**:
-   - **Document Mode (default)**: For technical reports/guides, follow `design-system/STYLE_GUIDE.md`, link `../../design-system/vibe-theme.css` + `../../design-system/vibe-doc.js`, use CSS tokens, and omit duplicate top navbars.
-   - **Canvas / Freeform Mode**: For dashboards, slides, prototypes, or bespoke visualizations, add `<meta name="vibe-layout" content="canvas" />`. Layout is 100% free (optionally link `../../design-system/vibe-tokens.css` + `vibe-doc.js` for dark/light theme tokens only).
-   - **Relative Assets**: Images/SVGs/JSON/companion files under `projects/<project-slug>/assets/` can be linked with relative paths (`./assets/...`) in both Markdown and HTML (automatically served via protected `/api/kb/asset` in OAuth mode).
+5. **HTML Knowledge Docs, Embedded Widgets & Static Assets (Progressive Enhancement)**:
+   - Any standard `.html` under `projects/<project-slug>/` is accepted without hard errors (project/title/summary are auto-inferred).
+   - **Prefer Markdown + Embedded Widgets** when prose dominates and only a section needs interactivity: use fenced ```` ```html-embed ```` blocks or `![[widget.html]]` / `![[_widgets/name.html]]` (auto-resizing, theme-synced; `_widgets/` and `*.widget.html` stay hidden from the sidebar).
+   - **Document Mode (default)**: For long-form technical reports/guides, follow `design-system/STYLE_GUIDE.md`, link `../../design-system/vibe-theme.css` + `../../design-system/vibe-doc.js`, use CSS tokens, and omit duplicate top navbars.
+   - **Canvas / Freeform Mode**: For dashboards, slides, prototypes, or bespoke visualizations, add `<meta name="vibe-layout" content="canvas" />` (optionally link `../../design-system/vibe-tokens.css` + `vibe-doc.js` for dark/light theme tokens only).
+   - **Relative Assets**: Images/SVGs/JSON/companion files under `projects/<project-slug>/assets/` work via `./assets/...` in both Markdown and HTML (proxied via OAuth `/api/kb/asset`).
 6. **Build & Verify**:
    - Run `node scripts/build.mjs --check` before committing to verify JSON validity and design-system linkage.

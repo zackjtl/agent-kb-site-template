@@ -1,6 +1,6 @@
-# Vibe KB HTML 知識文件設計規範
+# Vibe KB HTML 知識文件與內嵌元件規範
 
-`vibe-kb/projects/<project>/` 底下的 **HTML 知識文件**支援兩種模式：**Document Mode（預設）**與 **Canvas / Freeform Mode（自由畫布）**，可依文件性質選用，同時支援專案內相對路徑靜態資源（圖片、SVG、CSS、JS、JSON）。
+Vibe KB 採**漸進增強（Progressive Enhancement）**設計：任何標準 `.html` 放進 `projects/<project>/` 皆可由 Console 自動索引並顯示（自動從路徑推斷專案、從 `<h1>`／`<title>`／檔名推斷標題、從 `<body>` 擷取摘要）。若需統一排版或主題同步，可依情境選用 **Document Mode**、**Canvas Mode** 或 **Markdown 內嵌 Widget**。
 
 ## 1. 兩種 HTML 模式
 
@@ -72,3 +72,14 @@
 
 - 自訂 `<script>` 建議以 IIFE（`(() => { ... })()`）包覆避免污染全域變數。
 - 若需回應 Console 亮／暗模式切換（例如 Canvas / ECharts / SVG 重繪），可監聽 `window.addEventListener('vibe-theme-change', (e) => { /* e.detail.theme */ })`。
+
+## 6. Markdown 內嵌互動 Widget（減少整篇改寫成 HTML）
+
+若文章主體為文字與表格、僅局部需要互動元件（模擬器、計算器、圖表），建議保留為 `.md` 並在段落中直接嵌入：
+
+1. **行內片段（```` ```html-embed ```` 或 ```` ```html-widget ````）**：
+   - Console 會自動包成自適應高度的沙盒 iframe，並自動注入 `vibe-tokens.css` 與亮／暗主題同步（站內編輯器即時預覽亦支援）。
+   - 第一行可選填註解指定標題與固定高度：`<!-- vibe-widget: title=延遲試算; height=260 -->`（未指定高度時自動依內容撐開）。
+2. **外部檔嵌入（`![[widget.html]]` 或 `![[_widgets/calc.html|320]]`）**：
+   - 可嵌入同專案既有 `.html` 檔（附 `Open ↗` 切換全頁連結），或將純輔助小元件放在 `projects/<slug>/_widgets/*.html`（或命名為 `*.widget.html`），不會干擾左側欄文件清單。
+

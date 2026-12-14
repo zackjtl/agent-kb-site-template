@@ -229,7 +229,9 @@ export async function loadManifestFromGitHub({ repo, branch, token }) {
 
     const lower = relPath.toLowerCase();
     const otherInfo = getOtherFormatInfo(relPath);
-    if (!lower.endsWith('.md') && !lower.endsWith('.html') && !otherInfo) continue;
+    const isHelperWidget = /(?:^|\/)_widgets\//i.test(relPath) || /\.widget\.html?$/i.test(relPath);
+    if (isHelperWidget) continue;
+    if (!lower.endsWith('.md') && !lower.endsWith('.html') && !lower.endsWith('.htm') && !otherInfo) continue;
 
     if (otherInfo) {
       const baseName = relPath.split('/').pop().slice(0, -otherInfo.ext.length);
@@ -406,7 +408,8 @@ export function enrichDocMetadataFromText(doc, rawText, searchIndex = null) {
     if (tags.length) doc.tags = tags;
     if (desc) doc.summary = desc;
 
-    const plain = rawText
+    const bodyOnly = rawText.replace(/<head[\s\S]*?<\/head>/gi, ' ');
+    const plain = bodyOnly
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
@@ -486,10 +489,12 @@ export function preparePrivateHtmlDocument(
     out = out.replace(/<html([^>]*)>/i, `<html$1 data-theme="${theme}">`);
   }
 
-  // Rewrite project-relative assets (images, CSS, JS, JSON, fonts, media) to protected /api/kb/asset
-  if (oauthMode && projectSlug) {
+  // Rewrite project-relative assets (images, CSS, JS, JSON, fonts, media)
+  if (projectSlug) {
     const toAssetUrl = (repoPath) =>
-      new URL(`/api/kb/asset?path=${encodeURIComponent(repoPath)}`, window.location.href).href;
+      oauthMode
+        ? new URL(`/api/kb/asset?path=${encodeURIComponent(repoPath)}`, window.location.href).href
+        : new URL(`./${repoPath}`, window.location.href).href;
 
     out = out.replace(
       /(<(?:img|source|video|audio|script|iframe|embed)\b[^>]*?\bsrc=)(["'])([^"']+)\2/gi,
@@ -545,6 +550,66 @@ export function preparePrivateHtmlDocument(
     out = `${injectScript}\n${out}`;
   }
   return out;
+}
+
+/**
+ * Prepares an inline HTML snippet (```html-embed) or standalone widget HTML file (![[widget.html]])
+ * for rendering inside a Markdown auto-sizing iframe with Console theme sync.
+ */
+export function prepareEmbeddedWidgetHtml(
+  rawHtml,
+  { widgetId = '', theme = 'dark', projectSlug = '', docRelPath = '', oauthMode = false } = {}
+) {
+  const isFullDoc = /<!doctype|<html\b/i.test(rawHtml);
+  const tokensCssUrl = new URL('./design-system/vibe-tokens.css', window.location.href).href;
+
+  let docHtml = isFullDoc
+    ? rawHtml
+    : `<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="${theme}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="vibe-layout" content="canvas" />
+  <link rel="stylesheet" href="${tokensCssUrl}" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: auto;
+      min-height: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+    }
+    body { padding: 16px; }
+    button, input, select, textarea { font-family: inherit; }
+  </style>
+</head>
+<body>
+${rawHtml}
+</body>
+</html>`;
+
+  docHtml = preparePrivateHtmlDocument(docHtml, {
+    theme,
+    embedded: true,
+    projectSlug,
+    docRelPath,
+    oauthMode,
+  });
+
+  const safeId = JSON.stringify(String(widgetId || ''));
+  const resizeScript = `<script>(function(){var id=${safeId};function report(){try{var b=document.body;if(!b)return;var rect=b.getBoundingClientRect();var h=Math.ceil(Math.max(rect.height,b.scrollHeight));if(h>0)window.parent.postMessage({type:'vibe-widget-height',id:id,height:h},'*');}catch(_){}}window.addEventListener('load',report);if('ResizeObserver'in window){var ro=new ResizeObserver(report);document.addEventListener('DOMContentLoaded',function(){if(document.body)ro.observe(document.body);report();});}setTimeout(report,60);setTimeout(report,280);})();</script>`;
+
+  if (/<\/body>/i.test(docHtml)) {
+    docHtml = docHtml.replace(/<\/body>/i, `${resizeScript}\n</body>`);
+  } else {
+    docHtml += resizeScript;
+  }
+  return docHtml;
 }
 
 function prettifyFilename(base) {
@@ -693,7 +758,9 @@ export async function loadManifestFromOAuthProxy() {
 
     const lower = relPath.toLowerCase();
     const otherInfo = getOtherFormatInfo(relPath);
-    if (!lower.endsWith('.md') && !lower.endsWith('.html') && !otherInfo) continue;
+    const isHelperWidget = /(?:^|\/)_widgets\//i.test(relPath) || /\.widget\.html?$/i.test(relPath);
+    if (isHelperWidget) continue;
+    if (!lower.endsWith('.md') && !lower.endsWith('.html') && !lower.endsWith('.htm') && !otherInfo) continue;
 
     if (otherInfo) {
       const baseName = relPath.split('/').pop().slice(0, -otherInfo.ext.length);

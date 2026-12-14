@@ -33,6 +33,7 @@ import {
   loadManifestFromOAuthProxy,
   enrichDocMetadataFromText,
   preparePrivateHtmlDocument,
+  prepareEmbeddedWidgetHtml,
   resolveRepoRelativePath,
   clearPrivateCache,
 } from './github-provider.js';
@@ -135,11 +136,16 @@ function applyTheme(theme) {
   } catch (_) {}
   els.themeToggleLabel.textContent = next === 'dark' ? '☀ Light' : '☾ Dark';
 
-  // Propagate to any embedded HTML knowledge doc iframe
+  // Propagate to any embedded HTML knowledge doc iframe and inline Markdown widgets
   const iframe = document.getElementById('vibe-html-iframe');
   if (iframe && iframe.contentWindow) {
     iframe.contentWindow.postMessage({ type: 'vibe-theme', theme: next }, '*');
   }
+  document.querySelectorAll('iframe.vibe-embed-iframe').forEach((wIframe) => {
+    try {
+      wIframe.contentWindow?.postMessage({ type: 'vibe-theme', theme: next }, '*');
+    } catch (_) {}
+  });
 
   // Re-render any Mermaid diagrams with matching contrast
   const mermaidNodes = Array.from(document.querySelectorAll('.mermaid[data-mermaid-src]'));
@@ -1409,12 +1415,17 @@ function stripFrontmatter(md) {
 }
 
 function resolveWikilinks(md, currentProjectSlug) {
-  // Replace [[target]] or [[target|label]] outside fenced code blocks and inline code spans
+  // Replace ![[widget.html]] embeds and [[target]] wikilinks outside fenced code blocks and inline code spans
   const parts = md.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
   return parts
     .map((part, i) => {
       if (i % 2 === 1) return part; // keep fenced blocks and inline code untouched
-      return part.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, rawTarget, rawLabel) => {
+      const withEmbeds = part.replace(
+        /!\[\[([^\]|]+?\.html?)(?:\|([^\]]+))?\]\]/gi,
+        (_, rawTarget, rawOpt) =>
+          `<div class="vibe-md-embed" data-embed-src="${escapeHtml(rawTarget.trim())}" data-embed-opt="${escapeHtml((rawOpt || '').trim())}"></div>`
+      );
+      return withEmbeds.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, rawTarget, rawLabel) => {
         const target = rawTarget.trim();
         const label = (rawLabel || target).trim();
         const found = findWikilinkDoc(target, currentProjectSlug);
@@ -1429,7 +1440,7 @@ function resolveWikilinks(md, currentProjectSlug) {
 
 function findWikilinkDoc(target, currentProjectSlug) {
   if (!state.manifest) return null;
-  const norm = target.toLowerCase().replace(/\.md$/i, '');
+  const norm = target.toLowerCase().replace(/^\.\//, '').replace(/\.(md|html?)$/i, '');
 
   // Cross-project format: project/doc
   if (norm.includes('/')) {
@@ -1439,7 +1450,7 @@ function findWikilinkDoc(target, currentProjectSlug) {
     if (proj) {
       return proj.docs.find(
         (d) =>
-          d.relPath.toLowerCase().replace(/\.(md|html)$/i, '') === docKey ||
+          d.relPath.toLowerCase().replace(/\.(md|html?)$/i, '') === docKey ||
           d.title.toLowerCase() === docKey
       );
     }
@@ -1449,8 +1460,9 @@ function findWikilinkDoc(target, currentProjectSlug) {
   const curProj = findProject(currentProjectSlug);
   const matchIn = (proj) =>
     proj?.docs.find((d) => {
-      const base = d.relPath.split('/').pop().toLowerCase().replace(/\.(md|html)$/i, '');
-      return base === norm || d.title.toLowerCase() === norm;
+      const relNoExt = d.relPath.toLowerCase().replace(/\.(md|html?)$/i, '');
+      const base = relNoExt.split('/').pop();
+      return relNoExt === norm || base === norm || d.title.toLowerCase() === norm;
     });
 
   const localHit = matchIn(curProj);
@@ -1575,6 +1587,19 @@ function enhanceRenderedProse(container, ctx = null) {
       return;
     }
 
+    if (lang === 'html-embed' || lang === 'html-widget') {
+      const meta = parseInlineWidgetComment(raw);
+      const frame = createEmbeddedWidgetFrame({
+        title: meta.title || 'Interactive Widget',
+        fixedHeight: meta.height,
+        rawHtml: raw,
+        projectSlug: ctx?.projectSlug || '',
+        docRelPath: ctx?.docRelPath || '',
+      });
+      pre.replaceWith(frame);
+      return;
+    }
+
     if (window.hljs && lang) {
       try {
         window.hljs.highlightElement(code);
@@ -1602,8 +1627,163 @@ function enhanceRenderedProse(container, ctx = null) {
     pre.parentNode.insertBefore(header, pre);
   });
 
+  // Mount ![[widget.html]] file embeds
+  container.querySelectorAll('.vibe-md-embed[data-embed-src]').forEach((slot) => {
+    mountFileWidgetEmbed(slot, ctx);
+  });
+
   if (mermaidBlocks.length > 0) {
     renderMermaidBlocks(mermaidBlocks);
+  }
+}
+
+let widgetSeq = 0;
+
+function parseInlineWidgetComment(raw) {
+  const m = String(raw || '').match(/^\s*<!--\s*vibe-widget\s*:([\s\S]*?)-->/i);
+  if (!m) return { title: '', height: 0 };
+  const body = m[1];
+  const titleMatch = body.match(/title\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;,\n]+))/i);
+  const heightMatch = body.match(/height\s*=\s*(\d+)/i);
+  return {
+    title: (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
+    height: heightMatch ? Math.max(80, Math.min(1400, Number(heightMatch[1]))) : 0,
+  };
+}
+
+function createEmbeddedWidgetFrame({
+  title = 'Interactive Widget',
+  fixedHeight = 0,
+  openHref = '',
+  rawHtml = '',
+  projectSlug = '',
+  docRelPath = '',
+}) {
+  const widgetId = `vibe-w-${++widgetSeq}-${Date.now().toString(36)}`;
+  const wrap = document.createElement('div');
+  wrap.className = 'vibe-embed-frame';
+
+  const bar = document.createElement('div');
+  bar.className = 'vibe-embed-bar';
+  bar.innerHTML = `
+    <div class="vibe-embed-meta">
+      <span class="vibe-badge amber">WIDGET</span>
+      <span class="vibe-embed-title">${escapeHtml(title)}</span>
+    </div>
+    <div class="vibe-embed-actions">
+      <button type="button" class="vibe-embed-btn" data-action="reload" title="Reset widget">↻ Reset</button>
+      ${
+        openHref
+          ? `<a class="vibe-embed-btn" href="${escapeHtml(openHref)}" title="Open full HTML doc">Open ↗</a>`
+          : ''
+      }
+    </div>
+  `;
+
+  const iframe = document.createElement('iframe');
+  iframe.className = 'vibe-embed-iframe';
+  iframe.dataset.widgetId = widgetId;
+  if (fixedHeight > 0) {
+    iframe.dataset.fixedHeight = '1';
+    iframe.style.height = `${fixedHeight}px`;
+  }
+  iframe.title = title;
+  iframe.loading = 'lazy';
+
+  const buildSrcdoc = () =>
+    prepareEmbeddedWidgetHtml(rawHtml, {
+      widgetId,
+      theme: getTheme(),
+      projectSlug,
+      docRelPath,
+      oauthMode: state.oauthMode,
+    });
+
+  iframe.srcdoc = buildSrcdoc();
+
+  bar.querySelector('[data-action="reload"]')?.addEventListener('click', () => {
+    iframe.srcdoc = buildSrcdoc();
+  });
+
+  wrap.appendChild(bar);
+  wrap.appendChild(iframe);
+  return wrap;
+}
+
+async function mountFileWidgetEmbed(slot, ctx) {
+  const target = (slot.dataset.embedSrc || '').trim();
+  const opt = (slot.dataset.embedOpt || '').trim();
+  if (!target) return;
+
+  const heightMatch = opt.match(/^(\d+)(?:px)?$/i);
+  const fixedHeight = heightMatch ? Math.max(80, Math.min(1400, Number(heightMatch[1]))) : 0;
+  const customTitle = heightMatch ? '' : opt;
+
+  slot.innerHTML = `<div class="vibe-embed-status"><span class="pulse-dot"></span><span>Loading widget ${escapeHtml(target)}...</span></div>`;
+
+  const projectSlug = ctx?.projectSlug || '';
+  const docRelPath = ctx?.docRelPath || '';
+
+  try {
+    let rawHtml = '';
+    let widgetSlug = projectSlug;
+    let widgetRelPath = target;
+    let openHref = '';
+    let resolvedTitle = customTitle || target.split('/').pop();
+
+    const matchedDoc = findWikilinkDoc(target, projectSlug);
+    if (matchedDoc && matchedDoc.type === 'html') {
+      const targetProj = findProject(matchedDoc.project);
+      if (targetProj) {
+        rawHtml = await fetchDocContent(targetProj, matchedDoc);
+        widgetSlug = targetProj.slug;
+        widgetRelPath = matchedDoc.relPath;
+        openHref = docHashUrl(targetProj.slug, matchedDoc.relPath);
+        if (!customTitle && matchedDoc.title) resolvedTitle = matchedDoc.title;
+      }
+    }
+
+    if (!rawHtml) {
+      const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, target);
+      if (!repoPath) throw new Error(`無法解析元件路徑：${target}`);
+      const rest = repoPath.slice('projects/'.length);
+      const slashIdx = rest.indexOf('/');
+      if (slashIdx > 0) {
+        widgetSlug = rest.slice(0, slashIdx);
+        widgetRelPath = rest.slice(slashIdx + 1);
+      }
+
+      if (state.oauthMode) {
+        const res = await fetch(`/api/kb/asset?path=${encodeURIComponent(repoPath)}`, { cache: 'default' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        rawHtml = await res.text();
+      } else if (state.privateMode) {
+        const cfg = getGhConfig(state.manifest);
+        const fetched = await fetchGitHubFileByPath({
+          repo: cfg.repo,
+          branch: cfg.branch,
+          repoPath,
+          token: cfg.token,
+        });
+        rawHtml = fetched.text;
+      } else {
+        const res = await fetch(`./${repoPath}`, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        rawHtml = await res.text();
+      }
+    }
+
+    const frame = createEmbeddedWidgetFrame({
+      title: resolvedTitle,
+      fixedHeight,
+      openHref,
+      rawHtml,
+      projectSlug: widgetSlug,
+      docRelPath: widgetRelPath,
+    });
+    slot.replaceWith(frame);
+  } catch (err) {
+    slot.innerHTML = `<div class="vibe-embed-status error">無法載入內嵌元件 <code>${escapeHtml(target)}</code>（${escapeHtml(err?.message || 'Not found')}）</div>`;
   }
 }
 
@@ -1955,10 +2135,20 @@ function closeMobileSidebar() {
 function bindEvents() {
   window.addEventListener('hashchange', renderRoute);
 
-  // Allow embedded HTML knowledge docs to navigate to sibling KB docs cleanly
+  // Allow embedded HTML knowledge docs to navigate to sibling KB docs and auto-size inline widgets
   window.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'vibe-open-doc' && event.data.slug && event.data.relPath) {
-      window.location.hash = docHashUrl(event.data.slug, event.data.relPath);
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'vibe-open-doc' && data.slug && data.relPath) {
+      window.location.hash = docHashUrl(data.slug, data.relPath);
+      return;
+    }
+    if (data.type === 'vibe-widget-height' && data.id && typeof data.height === 'number') {
+      const target = document.querySelector(`iframe.vibe-embed-iframe[data-widget-id="${CSS.escape(data.id)}"]`);
+      if (target && target.dataset.fixedHeight !== '1') {
+        const clamped = Math.max(64, Math.min(1400, Math.ceil(data.height) + 2));
+        target.style.height = `${clamped}px`;
+      }
     }
   });
 

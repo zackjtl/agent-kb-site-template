@@ -24,9 +24,9 @@ alwaysApply: true
   - **Auto-sync directly (without asking)**: User-requested knowledge docs (`.md`/`.html`), ADRs, architecture/design specs, API/DB schemas, post-mortems, milestone summaries, reusable SOPs, or updates to existing `vibe-kb` docs. Report the synced path briefly after pushing.
   - **Ask once in one sentence**: Exploratory discussion notes or drafts when it is unclear if the user wants them permanently saved.
   - **Never sync**: Passwords, API keys, tokens, `.env`, or private sensitive data.
-- **HTML Knowledge Docs & Relative Assets**:
-  - **Document Mode (default)**: Follow `design-system/STYLE_GUIDE.md`, link `../../design-system/vibe-theme.css` + `../../design-system/vibe-doc.js`, use CSS tokens, and omit custom top navbars.
-  - **Canvas / Freeform Mode**: Add `<meta name="vibe-layout" content="canvas" />` for dashboards, interactive apps, slide decks, or UI prototypes (optionally link `../../design-system/vibe-tokens.css` for dark/light theme variables without document shell constraints).
+- **HTML Knowledge Docs, Embedded Widgets & Relative Assets (Progressive Enhancement)**:
+  - Any standard `.html` works out of the box without hard theme errors; use `vibe-theme.css` (Document Mode) or `vibe-tokens.css` + `vibe-layout=canvas` (Canvas Mode) progressively as needed.
+  - **Markdown Embedded Widgets**: Keep prose-heavy docs in `.md` and embed interactive snippets via ```` ```html-embed ```` or `![[_widgets/name.html]]` (`_widgets/` & `*.widget.html` stay hidden from the sidebar).
   - **Relative Assets**: Images/SVGs/JSON under `projects/<project-slug>/assets/` work with relative paths (`./assets/...`) in both Markdown and HTML (served via protected `/api/kb/asset` in OAuth mode).
 - **Sync Command (run from your local project working space)**:
   - macOS/Linux: `~/Git/vibe-kb/scripts/kb-sync.sh <project-slug> <file> --agent "Cursor" --summary "<專案最新情況簡述>"`
