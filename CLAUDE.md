@@ -25,7 +25,9 @@ Follow the complete specification in `skills/vibe-kb/SKILL.md`.
   - Directly sync high-value docs (ADRs, specs, architecture notes, post-mortems, runbooks, user-requested `.md`/`.html` docs) without asking, and report the synced path in 1–2 sentences.
   - For exploratory discussion `.md` drafts, ask once in one sentence whether to sync to `vibe-kb`.
   - Never sync credentials, tokens, `.env`, or secrets.
-- **Unified HTML Style**:
-  - All HTML knowledge documents must use `design-system/vibe-theme.css` + `design-system/vibe-doc.js` following `design-system/STYLE_GUIDE.md` (Developer Console theme: dark charcoal + teal/amber accents, light mode compatible).
+- **HTML Knowledge Docs & Relative Assets**:
+  - **Document Mode (default)**: Use `design-system/vibe-theme.css` + `design-system/vibe-doc.js` following `design-system/STYLE_GUIDE.md`.
+  - **Canvas / Freeform Mode**: Add `<meta name="vibe-layout" content="canvas" />` for dashboards, slides, UI prototypes, or freeform visuals (optionally link `design-system/vibe-tokens.css` for theme tokens only).
+  - **Relative Assets**: Store images/diagrams/data under `projects/<project-slug>/assets/` and link via `./assets/...` in Markdown or HTML (proxied through OAuth `/api/kb/asset` automatically).
 - **Verification**:
   - Validate with `node scripts/build.mjs --check` before pushing to `main`.

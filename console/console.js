@@ -33,6 +33,7 @@ import {
   loadManifestFromOAuthProxy,
   enrichDocMetadataFromText,
   preparePrivateHtmlDocument,
+  resolveRepoRelativePath,
   clearPrivateCache,
 } from './github-provider.js';
 
@@ -621,7 +622,7 @@ function buildStagePrompt(stage = 'full') {
   }
 
   if (stage === 'html') {
-    return `請先閱讀 \`${ownerRepo}\`（${repoUrl}）裡的 \`skills/vibe-kb/SKILL.md\` 與 \`design-system/STYLE_GUIDE.md\`（目前已有專案：${existingList}）。請依照全站統一風格將本次內容產出為 HTML 知識文件，存入對應專案目錄並更新 \`project.json\` 的 \`lastPush\` 後推送至 \`${branch}\`。`;
+    return `請先閱讀 \`${ownerRepo}\`（${repoUrl}）裡的 \`skills/vibe-kb/SKILL.md\` 與 \`design-system/STYLE_GUIDE.md\`（目前已有專案：${existingList}）。請依照全站統一風格或 Canvas 模式將本次內容產出為 HTML 知識文件，存入對應專案目錄並更新 \`project.json\` 的 \`lastPush\` 後推送至 \`${branch}\`。`;
   }
 
   return `開發本專案時請先拉取我的知識庫 ${repoUrl}（分支 ${branch}；本機 Mac/Linux: ~/Git/${repoName}、Win: D:\\Git\\${repoName}；目前已有專案：${existingList}），完整閱讀並嚴格遵守裡面的 \`skills/vibe-kb/SKILL.md\` 與 \`design-system/STYLE_GUIDE.md\`（若本機尚未安裝 Skill 請順手執行 \`scripts/install-skills\`），後續依規則同步知識文件並更新 \`project.json\` 的 \`lastPush\`。`;
@@ -969,7 +970,7 @@ async function renderProjectView(slug) {
       if (box) {
         const { body } = stripFrontmatter(raw);
         box.innerHTML = `<article class="vibe-prose">${renderMarkdown(body, proj.slug)}</article>`;
-        enhanceRenderedProse(box);
+        enhanceRenderedProse(box, { projectSlug: proj.slug, docRelPath: readmeDoc.relPath });
       }
     } catch (err) {
       const box = document.getElementById('project-readme-box');
@@ -1078,7 +1079,7 @@ async function renderDocView(slug, relPath) {
   `;
 
   const articleEl = document.getElementById('md-article');
-  enhanceRenderedProse(articleEl);
+  enhanceRenderedProse(articleEl, { projectSlug: proj.slug, docRelPath: doc.relPath });
   buildReaderToc(articleEl, document.getElementById('reader-toc'), document.getElementById('reader-layout'));
 
   document.getElementById('edit-md-btn')?.addEventListener('click', () => {
@@ -1117,7 +1118,7 @@ function enterMarkdownEditor({ slug, relPath, initialContent, isNew }) {
     topbarActions: els.topbarActions,
     manifest: state.manifest,
     renderMarkdown,
-    enhanceRenderedProse,
+    enhanceRenderedProse: (el) => enhanceRenderedProse(el, { projectSlug: slug, docRelPath: relPath }),
     onOpenSettings: openGhSettingsModal,
     onDone: async ({ saved, content, mode }) => {
       state.editorCleanup = null;
@@ -1197,9 +1198,14 @@ function upsertDocInLocalManifest(slug, relPath, content) {
 async function renderHtmlDocView(proj, doc) {
   els.viewport.classList.add('is-html-view');
 
+  const makeBadgeHtml = (layout) =>
+    layout === 'canvas'
+      ? `<span class="vibe-badge amber">HTML · CANVAS</span>`
+      : `<span class="vibe-badge html">HTML DOC</span>`;
+
   if (state.privateMode) {
     els.topbarActions.innerHTML = `
-      <span class="vibe-badge html">HTML DOC</span>
+      ${makeBadgeHtml(doc.layout)}
       <button id="private-html-standalone-btn" class="vibe-btn sm" type="button">Standalone ↗</button>
       <a class="vibe-btn sm" href="${githubBlobUrl(`projects/${proj.slug}/${doc.relPath}`)}" target="_blank" rel="noopener noreferrer">Source ↗</a>
     `;
@@ -1214,17 +1220,35 @@ async function renderHtmlDocView(proj, doc) {
       return;
     }
 
-    const embeddedHtml = preparePrivateHtmlDocument(rawHtml, { theme: getTheme(), embedded: true });
+    // Refresh badge after doc.layout is hydrated from rawHtml
+    const badgeEl = els.topbarActions.querySelector('.vibe-badge');
+    if (badgeEl && doc.layout === 'canvas') {
+      badgeEl.className = 'vibe-badge amber';
+      badgeEl.textContent = 'HTML · CANVAS';
+    }
+
+    const htmlOpts = {
+      theme: getTheme(),
+      projectSlug: proj.slug,
+      docRelPath: doc.relPath,
+      oauthMode: state.oauthMode,
+    };
+    const embeddedHtml = preparePrivateHtmlDocument(rawHtml, { ...htmlOpts, embedded: true });
     els.viewport.innerHTML = `
       <div class="html-frame-wrap">
         <iframe id="vibe-html-iframe" class="html-frame" title="${escapeHtml(doc.title)}"></iframe>
       </div>
     `;
     const iframe = document.getElementById('vibe-html-iframe');
+    iframe.addEventListener('load', () => {
+      try {
+        iframe.contentWindow.postMessage({ type: 'vibe-theme', theme: getTheme() }, '*');
+      } catch (_) {}
+    });
     iframe.srcdoc = embeddedHtml;
 
     document.getElementById('private-html-standalone-btn')?.addEventListener('click', () => {
-      const standaloneHtml = preparePrivateHtmlDocument(rawHtml, { theme: getTheme(), embedded: false });
+      const standaloneHtml = preparePrivateHtmlDocument(rawHtml, { ...htmlOpts, embedded: false });
       const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
       const blobUrl = URL.createObjectURL(blob);
       window.open(blobUrl, '_blank', 'noopener');
@@ -1236,7 +1260,7 @@ async function renderHtmlDocView(proj, doc) {
   const embedUrl = `${standaloneUrl}?embed=1&theme=${encodeURIComponent(getTheme())}`;
 
   els.topbarActions.innerHTML = `
-    <span class="vibe-badge html">HTML DOC</span>
+    ${makeBadgeHtml(doc.layout)}
     <a class="vibe-btn sm" href="${escapeHtml(standaloneUrl)}" target="_blank" rel="noopener noreferrer">Standalone ↗</a>
     <a class="vibe-btn sm" href="${githubBlobUrl(`projects/${proj.slug}/${doc.relPath}`)}" target="_blank" rel="noopener noreferrer">Source ↗</a>
   `;
@@ -1481,8 +1505,47 @@ function fallbackMarkdownParse(md) {
   return `<p>${html}</p>`;
 }
 
-function enhanceRenderedProse(container) {
+function resolveConsoleAssetHref(repoPath) {
+  if (state.oauthMode) {
+    return `/api/kb/asset?path=${encodeURIComponent(repoPath)}`;
+  }
+  return `./${repoPath}`;
+}
+
+function enhanceRenderedProse(container, ctx = null) {
   if (!container) return;
+
+  // Resolve project-relative images, media, and links inside Markdown prose
+  if (ctx && ctx.projectSlug) {
+    const { projectSlug, docRelPath = '' } = ctx;
+    container.querySelectorAll('img[src], source[src], video[src], audio[src]').forEach((el) => {
+      const raw = el.getAttribute('src') || '';
+      const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, raw);
+      if (!repoPath) return;
+      el.setAttribute('src', resolveConsoleAssetHref(repoPath));
+      if (el.tagName === 'IMG' && !el.hasAttribute('loading')) {
+        el.setAttribute('loading', 'lazy');
+      }
+    });
+
+    container.querySelectorAll('a[href]').forEach((a) => {
+      if (a.classList.contains('wikilink')) return;
+      const raw = a.getAttribute('href') || '';
+      const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, raw);
+      if (!repoPath) return;
+      if (/\.(md|html|htm|pdf|docx?|pptx?)$/i.test(repoPath)) {
+        const rest = repoPath.slice('projects/'.length);
+        const slashIdx = rest.indexOf('/');
+        if (slashIdx > 0) {
+          a.setAttribute('href', docHashUrl(rest.slice(0, slashIdx), rest.slice(slashIdx + 1)));
+          return;
+        }
+      }
+      a.setAttribute('href', resolveConsoleAssetHref(repoPath));
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+    });
+  }
 
   // Wrap tables for clean horizontal scroll
   container.querySelectorAll('table').forEach((table) => {
@@ -1891,6 +1954,13 @@ function closeMobileSidebar() {
 
 function bindEvents() {
   window.addEventListener('hashchange', renderRoute);
+
+  // Allow embedded HTML knowledge docs to navigate to sibling KB docs cleanly
+  window.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'vibe-open-doc' && event.data.slug && event.data.relPath) {
+      window.location.hash = docHashUrl(event.data.slug, event.data.relPath);
+    }
+  });
 
   els.themeToggleBtn.addEventListener('click', () => {
     applyTheme(getTheme() === 'dark' ? 'light' : 'dark');

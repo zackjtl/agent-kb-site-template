@@ -11,6 +11,7 @@ import { onRequestGet as authMe } from './functions/api/auth/me.js';
 import { onRequestGet as kbTree } from './functions/api/kb/tree.js';
 import { onRequestGet as kbFile } from './functions/api/kb/file.js';
 import { onRequestGet as kbDownload } from './functions/api/kb/download.js';
+import { onRequestGet as kbAsset } from './functions/api/kb/asset.js';
 import { onRequestPut as kbSavePut, onRequestPost as kbSavePost } from './functions/api/kb/save.js';
 
 export default {
@@ -40,6 +41,9 @@ export default {
     }
     if (pathname === '/api/kb/download' && method === 'GET') {
       return kbDownload(context);
+    }
+    if (pathname === '/api/kb/asset' && method === 'GET') {
+      return kbAsset(context);
     }
     if (pathname === '/api/kb/save' && method === 'PUT') {
       return kbSavePut(context);

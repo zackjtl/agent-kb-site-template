@@ -11,6 +11,16 @@
     window.__VIBE_EMBEDDED__ === true ||
     (window.__VIBE_EMBEDDED__ !== false && (params.get('embed') === '1' || window.self !== window.top));
 
+  function isCanvasLayout() {
+    const layoutMeta = (
+      document.querySelector('meta[name="vibe-layout"]')?.getAttribute('content') || ''
+    )
+      .trim()
+      .toLowerCase();
+    if (layoutMeta === 'canvas' || layoutMeta === 'freeform' || layoutMeta === 'full') return true;
+    return !document.querySelector('.vibe-doc-shell');
+  }
+
   function applyTheme(theme) {
     const valid = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', valid);
@@ -21,6 +31,9 @@
     if (toggleBtn) {
       toggleBtn.textContent = valid === 'dark' ? '☀ Light' : '☾ Dark';
     }
+    try {
+      window.dispatchEvent(new CustomEvent('vibe-theme-change', { detail: { theme: valid } }));
+    } catch (_) {}
   }
 
   function initTheme() {
@@ -48,6 +61,11 @@
   }
 
   function injectTopbar() {
+    if (isCanvasLayout()) {
+      document.body.classList.add('vibe-canvas-doc');
+      if (isEmbedded) document.body.classList.add('vibe-embedded');
+      return;
+    }
     document.body.classList.add('vibe-html-doc');
     if (isEmbedded) {
       document.body.classList.add('vibe-embedded');
@@ -264,11 +282,38 @@
     boot();
   }
 
+  function initCrossDocNav() {
+    if (!isEmbedded) return;
+    document.addEventListener('click', (event) => {
+      const node = event.target instanceof Element ? event.target : event.target && event.target.parentElement;
+      const link = node && node.closest ? node.closest('a[data-vibe-doc-nav]') : null;
+      if (!link) return;
+      const target = link.getAttribute('data-vibe-doc-nav') || '';
+      const slashIdx = target.indexOf('/');
+      if (slashIdx <= 0) return;
+      event.preventDefault();
+      try {
+        window.parent.postMessage(
+          {
+            type: 'vibe-open-doc',
+            slug: target.slice(0, slashIdx),
+            relPath: target.slice(slashIdx + 1),
+          },
+          '*'
+        );
+      } catch (_) {}
+    });
+  }
+
   function boot() {
+    const canvasMode = isCanvasLayout();
     injectTopbar();
-    buildToc();
-    enhanceCodeBlocks();
+    if (!canvasMode) {
+      buildToc();
+      enhanceCodeBlocks();
+    }
     initTabs();
     initAnchorScroll();
+    initCrossDocNav();
   }
 })();

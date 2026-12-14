@@ -34,10 +34,7 @@ const OTHER_FORMATS = {
   },
 };
 
-const DEFAULT_REPO_URL =
-  process.env.VIBE_KB_REPO_URL ||
-  detectGitHubRepoUrl() ||
-  'https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>';
+const DEFAULT_REPO_URL = process.env.VIBE_KB_REPO_URL || detectGitHubRepoUrl() || 'https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_KB_REPO>';
 const DEFAULT_BRANCH = process.env.VIBE_KB_BRANCH || 'main';
 
 function detectGitHubRepoUrl() {
@@ -168,7 +165,13 @@ function extractHtmlMeta(raw, fallbackTitle) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  const usesTheme = raw.includes('vibe-theme.css');
+  const usesTheme = /vibe-theme\.css/i.test(raw);
+  const usesTokens = /vibe-tokens\.css/i.test(raw);
+  const layoutMeta = getMeta('vibe-layout').toLowerCase();
+  const layout =
+    layoutMeta === 'canvas' || layoutMeta === 'freeform' || layoutMeta === 'full' || !usesTheme
+      ? 'canvas'
+      : 'document';
 
   return {
     title: rawTitle || fallbackTitle,
@@ -177,6 +180,8 @@ function extractHtmlMeta(raw, fallbackTitle) {
     tags,
     plainText,
     usesTheme,
+    usesTokens,
+    layout,
   };
 }
 
@@ -227,6 +232,12 @@ function normalizeHtmlForDist(rawHtml, projectSlug, relPath, assetHashes = {}) {
   if (!/name=["']vibe-project["']/i.test(out) && /<\/head>/i.test(out)) {
     out = out.replace(/<\/head>/i, `  <meta name="vibe-project" content="${projectSlug}" />\n</head>`);
   }
+  if (assetHashes.tokensHash) {
+    out = out.replace(
+      /(href=["'][^"']*design-system\/vibe-tokens\.css)(?:\?[^"']*)?(["'])/gi,
+      `$1?v=${assetHashes.tokensHash}$2`
+    );
+  }
   if (assetHashes.themeHash) {
     out = out.replace(
       /(href=["'][^"']*design-system\/vibe-theme\.css)(?:\?[^"']*)?(["'])/gi,
@@ -263,6 +274,7 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
     fs.writeFileSync(path.join(DIST_DIR, '.nojekyll'), '');
 
     // Content-hash cache busting so browsers/CDN never mix a new index.html with stale CSS/JS
+    const tokensCssDist = path.join(DIST_DIR, 'design-system', 'vibe-tokens.css');
     const themeCssDist = path.join(DIST_DIR, 'design-system', 'vibe-theme.css');
     const docJsDist = path.join(DIST_DIR, 'design-system', 'vibe-doc.js');
     const providerJsDist = path.join(DIST_DIR, 'github-provider.js');
@@ -270,15 +282,35 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
     const consoleCssDist = path.join(DIST_DIR, 'console.css');
     const indexHtmlDist = path.join(DIST_DIR, 'index.html');
 
+    const tokensHash = fs.existsSync(tokensCssDist) ? fileHash(tokensCssDist) : '';
+    if (fs.existsSync(themeCssDist) && tokensHash) {
+      const updatedTheme = fs
+        .readFileSync(themeCssDist, 'utf8')
+        .replace(/(['"])\.\/vibe-tokens\.css(?:\?[^'"]*)?\1/g, `$1./vibe-tokens.css?v=${tokensHash}$1`);
+      fs.writeFileSync(themeCssDist, updatedTheme, 'utf8');
+    }
+
     const themeHash = fileHash(themeCssDist);
     const docJsHash = fileHash(docJsDist);
-    assetHashes = { themeHash, docJsHash };
+    assetHashes = { tokensHash, themeHash, docJsHash };
 
     if (fs.existsSync(providerJsDist)) {
-      const updatedProvider = fs
-        .readFileSync(providerJsDist, 'utf8')
-        .replace(/'\.\/design-system\/vibe-theme\.css'/g, `'./design-system/vibe-theme.css?v=${themeHash}'`)
-        .replace(/'\.\/design-system\/vibe-doc\.js'/g, `'./design-system/vibe-doc.js?v=${docJsHash}'`);
+      let updatedProvider = fs.readFileSync(providerJsDist, 'utf8');
+      if (tokensHash) {
+        updatedProvider = updatedProvider.replace(
+          /(['"])\.\/design-system\/vibe-tokens\.css(?:\?[^'"]*)?\1/g,
+          `$1./design-system/vibe-tokens.css?v=${tokensHash}$1`
+        );
+      }
+      updatedProvider = updatedProvider
+        .replace(
+          /(['"])\.\/design-system\/vibe-theme\.css(?:\?[^'"]*)?\1/g,
+          `$1./design-system/vibe-theme.css?v=${themeHash}$1`
+        )
+        .replace(
+          /(['"])\.\/design-system\/vibe-doc\.js(?:\?[^'"]*)?\1/g,
+          `$1./design-system/vibe-doc.js?v=${docJsHash}$1`
+        );
       fs.writeFileSync(providerJsDist, updatedProvider, 'utf8');
     }
     const providerJsHash = fs.existsSync(providerJsDist) ? fileHash(providerJsDist) : '';
@@ -286,7 +318,7 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
     if (fs.existsSync(consoleJsDist) && providerJsHash) {
       const updatedConsoleJs = fs
         .readFileSync(consoleJsDist, 'utf8')
-        .replace(/(['"])\.\/github-provider\.js\1/g, `$1./github-provider.js?v=${providerJsHash}$1`);
+        .replace(/(['"])\.\/github-provider\.js(?:\?[^'"]*)?\1/g, `$1./github-provider.js?v=${providerJsHash}$1`);
       fs.writeFileSync(consoleJsDist, updatedConsoleJs, 'utf8');
     }
     const consoleJsHash = fs.existsSync(consoleJsDist) ? fileHash(consoleJsDist) : '';
@@ -413,7 +445,7 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
         } else if (ext === '.html') {
           const raw = fs.readFileSync(file.absPath, 'utf8');
           const htmlInfo = extractHtmlMeta(raw, path.basename(file.relPath, ext));
-          if (!htmlInfo.usesTheme) {
+          if (!htmlInfo.usesTheme && !htmlInfo.usesTokens && htmlInfo.layout !== 'canvas') {
             warnings.push(
               `HTML doc projects/${slug}/${file.relPath} does not link design-system/vibe-theme.css`
             );
@@ -436,6 +468,7 @@ export function build({ checkOnly = false, privateShell = false, oauthMode = fal
             relPath: file.relPath,
             url: `projects/${slug}/${file.relPath}`,
             type: 'html',
+            layout: htmlInfo.layout,
             title: htmlInfo.title,
             date,
             updatedAt,

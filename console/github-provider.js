@@ -386,6 +386,15 @@ export function enrichDocMetadataFromText(doc, rawText, searchIndex = null) {
     const titleTag = rawText.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s*[—–-]\s*Vibe KB$/i, '').trim();
     const desc = extractHtmlMetaTag(rawText, 'description');
     const date = extractHtmlMetaTag(rawText, 'vibe-date');
+    const layoutMeta = extractHtmlMetaTag(rawText, 'vibe-layout').toLowerCase();
+    const usesTheme = /vibe-theme\.css/i.test(rawText);
+    const isCanvas =
+      layoutMeta === 'canvas' ||
+      layoutMeta === 'freeform' ||
+      layoutMeta === 'full' ||
+      !usesTheme;
+    doc.layout = isCanvas ? 'canvas' : 'document';
+
     const tags = extractHtmlMetaTag(rawText, 'vibe-tags')
       .split(',')
       .map((s) => s.trim())
@@ -411,23 +420,125 @@ export function enrichDocMetadataFromText(doc, rawText, searchIndex = null) {
   }
 }
 
+export function isExternalOrSpecialUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return true;
+  if (s.startsWith('#') || s.startsWith('//') || s.startsWith('/api/')) return true;
+  return /^(https?:|data:|blob:|mailto:|tel:|javascript:)/i.test(s);
+}
+
+/**
+ * Resolves a relative link/asset path inside projects/<slug>/<docRelPath>
+ * into a normalized repo-relative path ("projects/<slug>/...").
+ * Returns null if the resolved path escapes "projects/".
+ */
+export function resolveRepoRelativePath(projectSlug, docRelPath, rawRef) {
+  if (!projectSlug || isExternalOrSpecialUrl(rawRef)) return null;
+  const cleaned = String(rawRef).trim().split('#')[0].split('?')[0];
+  if (!cleaned || cleaned.includes('design-system/')) return null;
+
+  const docDirParts = String(docRelPath || '')
+    .split('/')
+    .slice(0, -1)
+    .filter(Boolean);
+  const stack = cleaned.startsWith('/') ? [] : ['projects', projectSlug, ...docDirParts];
+
+  for (const part of cleaned.replace(/^\/+/, '').split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (stack.length === 0) return null;
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+
+  if (stack.length < 3 || stack[0] !== 'projects') return null;
+  return stack.join('/');
+}
+
+function isNavigableDocPath(repoPath) {
+  return /\.(md|html|htm|pdf|docx?|pptx?)$/i.test(repoPath);
+}
+
 /**
  * Prepares a private HTML knowledge document fetched from GitHub API
  * for rendering inside an embedded iframe (srcdoc) or standalone Blob tab,
- * resolving relative design-system assets to absolute Console URLs.
+ * resolving design-system files and project-relative static assets (/api/kb/asset).
  */
-export function preparePrivateHtmlDocument(rawHtml, { theme = 'dark', embedded = true } = {}) {
+export function preparePrivateHtmlDocument(
+  rawHtml,
+  { theme = 'dark', embedded = true, projectSlug = '', docRelPath = '', oauthMode = false } = {}
+) {
+  const tokensCssUrl = new URL('./design-system/vibe-tokens.css', window.location.href).href;
   const themeCssUrl = new URL('./design-system/vibe-theme.css', window.location.href).href;
-  // ?v= busts the browser cache for console/design-system changes (bump when vibe-doc.js changes)
-  const docJsUrl = new URL('./design-system/vibe-doc.js?v=20261209b', window.location.href).href;
+  const docJsUrl = new URL('./design-system/vibe-doc.js', window.location.href).href;
   const consoleHomeUrl = new URL('./index.html', window.location.href).href;
 
   let out = rawHtml
-    .replace(/href=["'][^"']*design-system\/vibe-theme\.css["']/gi, `href="${themeCssUrl}"`)
-    .replace(/src=["'][^"']*design-system\/vibe-doc\.js["']/gi, `src="${docJsUrl}"`)
-    .replace(/<html([^>]*)data-theme=["'][^"']*["']/i, `<html$1data-theme="${theme}"`);
+    .replace(/href=["'][^"']*design-system\/vibe-tokens\.css(?:\?[^"']*)?["']/gi, `href="${tokensCssUrl}"`)
+    .replace(/href=["'][^"']*design-system\/vibe-theme\.css(?:\?[^"']*)?["']/gi, `href="${themeCssUrl}"`)
+    .replace(/src=["'][^"']*design-system\/vibe-doc\.js(?:\?[^"']*)?["']/gi, `src="${docJsUrl}"`);
 
-  const injectScript = `<script>window.__VIBE_EMBEDDED__=${embedded ? 'true' : 'false'};window.__VIBE_THEME__="${theme}";window.__VIBE_CONSOLE_URL__="${consoleHomeUrl}";</script>`;
+  if (/<html[^>]*data-theme=["'][^"']*["']/i.test(out)) {
+    out = out.replace(/<html([^>]*)data-theme=["'][^"']*["']/i, `<html$1data-theme="${theme}"`);
+  } else if (/<html([^>]*)>/i.test(out)) {
+    out = out.replace(/<html([^>]*)>/i, `<html$1 data-theme="${theme}">`);
+  }
+
+  // Rewrite project-relative assets (images, CSS, JS, JSON, fonts, media) to protected /api/kb/asset
+  if (oauthMode && projectSlug) {
+    const toAssetUrl = (repoPath) =>
+      new URL(`/api/kb/asset?path=${encodeURIComponent(repoPath)}`, window.location.href).href;
+
+    out = out.replace(
+      /(<(?:img|source|video|audio|script|iframe|embed)\b[^>]*?\bsrc=)(["'])([^"']+)\2/gi,
+      (full, prefix, quote, val) => {
+        const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, val);
+        if (!repoPath) return full;
+        return `${prefix}${quote}${toAssetUrl(repoPath)}${quote}`;
+      }
+    );
+
+    out = out.replace(
+      /(<link\b[^>]*?\bhref=)(["'])([^"']+)\2/gi,
+      (full, prefix, quote, val) => {
+        const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, val);
+        if (!repoPath) return full;
+        return `${prefix}${quote}${toAssetUrl(repoPath)}${quote}`;
+      }
+    );
+
+    out = out.replace(
+      /(<a\b[^>]*?\bhref=)(["'])([^"']+)\2/gi,
+      (full, prefix, quote, val) => {
+        const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, val);
+        if (!repoPath) return full;
+        if (embedded && isNavigableDocPath(repoPath)) {
+          const target = repoPath.slice('projects/'.length);
+          return `${prefix}${quote}#${quote} data-vibe-doc-nav=${quote}${target}${quote}`;
+        }
+        return `${prefix}${quote}${toAssetUrl(repoPath)}${quote}`;
+      }
+    );
+
+    out = out.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, quote, val) => {
+      const repoPath = resolveRepoRelativePath(projectSlug, docRelPath, val);
+      if (!repoPath) return full;
+      const q = quote || '"';
+      return `url(${q}${toAssetUrl(repoPath)}${q})`;
+    });
+  }
+
+  const hasVibeDocJs = /vibe-doc\.js/i.test(out);
+  const fallbackBridge = hasVibeDocJs
+    ? ''
+    : `window.addEventListener('message',function(e){if(e.data&&e.data.type==='vibe-theme'){var t=e.data.theme==='light'?'light':'dark';document.documentElement.setAttribute('data-theme',t);window.dispatchEvent(new CustomEvent('vibe-theme-change',{detail:{theme:t}}));}});` +
+      (embedded
+        ? `document.addEventListener('click',function(e){var l=e.target&&e.target.closest&&e.target.closest('a[data-vibe-doc-nav]');if(!l)return;var t=l.getAttribute('data-vibe-doc-nav')||'';var i=t.indexOf('/');if(i<=0)return;e.preventDefault();window.parent.postMessage({type:'vibe-open-doc',slug:t.slice(0,i),relPath:t.slice(i+1)},'*');});`
+        : '');
+
+  const injectScript = `<script>window.__VIBE_EMBEDDED__=${embedded ? 'true' : 'false'};window.__VIBE_THEME__="${theme}";window.__VIBE_CONSOLE_URL__="${consoleHomeUrl}";${fallbackBridge}</script>`;
   if (/<head[^>]*>/i.test(out)) {
     out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${injectScript}`);
   } else {

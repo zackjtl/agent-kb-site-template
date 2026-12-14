@@ -133,11 +133,12 @@ summary: 一句話摘要此文件核心內容
 - 更新既有文件時，先讀取原檔並在原結構上增補；追加歷程時新增 `## YYYY-MM-DD 更新` 小節，不隨意覆蓋使用者手寫內容。
 - 每新增重要文件，順手在該專案 `README.md` 的索引列加上一行。
 
-## 5. HTML 類型知識文件規範（全站統一風格）
+## 5. HTML 類型知識文件與靜態資源規範
 
-只要使用者要求 AI 產生 **HTML 類型的知識文件**（例如互動式架構圖、演算法視覺化、效能報告、操作圖解、速查表）：
-1. **必須使用全站統一的 Developer Console Design System**，嚴禁自訂衝突配色（禁止紫黑漸層、霓虹外框、背景網格線、硬編碼純白/純黑底色）。
-2. 在 `<head>` 必須引入共用樣式與執行腳本（依據目錄深度調整 `../`；位於 `projects/<slug>/<doc>.html` 時固定為 `../../`）：
+當使用者要求產生 **HTML 類型的知識文件**時，依內容性質二選一（完整範例見 `design-system/STYLE_GUIDE.md` 與 `design-system/html-doc-template.html`）：
+
+### 模式 A：Document Mode（預設，適合技術報告、圖解說明、規格書）
+1. 在 `<head>` 引入共用樣式與執行腳本（位於 `projects/<slug>/<doc>.html` 時固定為 `../../`）：
    ```html
    <meta name="description" content="一句話文件摘要" />
    <meta name="vibe-project" content="<project-slug>" />
@@ -147,9 +148,18 @@ summary: 一句話摘要此文件核心內容
    <link rel="stylesheet" href="../../design-system/vibe-theme.css" />
    <script src="../../design-system/vibe-doc.js" defer></script>
    ```
-3. 結構骨架使用 `<body class="vibe-html-doc">` → `<main class="vibe-doc-shell">` → `<article class="vibe-prose">` → `<header class="vibe-doc-header">`，完整範本見 `references/html-template.html`（或倉庫內 `design-system/html-doc-template.html` 與 `design-system/STYLE_GUIDE.md`）。
-4. 禁止自行手寫頂部導覽列：`vibe-doc.js` 會在獨立開啟時自動注入頂部麵包屑與「← Console」按鈕，並在 Console iframe 內嵌檢視時自動隱藏，同時自動同步亮／暗主題與建立右側 TOC。
-5. 所有自訂 CSS 顏色必須使用 CSS 變數：`var(--bg-canvas)`、`var(--bg-surface)`、`var(--text-primary)`、`var(--text-secondary)`、`var(--accent-teal)`、`var(--accent-amber)`、`var(--border-subtle)`。
+2. 結構骨架使用 `<body class="vibe-html-doc">` → `<main class="vibe-doc-shell">` → `<article class="vibe-prose">` → `<header class="vibe-doc-header">`。
+3. 禁止自行手寫頂部導覽列：`vibe-doc.js` 會自動處理獨立分頁頂部列、亮／暗主題同步與右側 TOC。
+4. 自訂 CSS 顏色使用 CSS 變數（`var(--bg-canvas)`、`var(--bg-surface)`、`var(--text-primary)`、`var(--accent-teal)`、`var(--accent-amber)` 等），禁止硬編碼純白／純黑底色。
+
+### 模式 B：Canvas / Freeform Mode（自由畫布，適合儀表板、互動工具、簡報、UI 原型、高自由度視覺化）
+1. 在 `<head>` 標記 `<meta name="vibe-layout" content="canvas" />`（並填寫 `description`、`vibe-project`、`vibe-date`、`vibe-tags` 供索引）。
+2. 不需套用 `.vibe-doc-shell` 骨架或右側 TOC，版面與元件 100% 自由：
+   - 若想沿用全站亮／暗色系與字體變數，可只引入輕量 Token 檔：`<link rel="stylesheet" href="../../design-system/vibe-tokens.css" />` + `<script src="../../design-system/vibe-doc.js" defer></script>`（可監聽 `vibe-theme-change` 事件重繪圖表）。
+   - 若需完全獨立風格（如產品原型、簡報或外部匯出報告），也可不引入任何站內 CSS。
+
+### 專案內靜態資源（Markdown 與 HTML 皆適用）
+- 圖片、截圖、SVG、JSON 或附屬資產可直接放進同專案目錄（例如 `projects/<slug>/assets/arch.png`），以相對路徑（`./assets/arch.png`）引用；OAuth 私有模式下 Console 會自動轉向受保護的 `/api/kb/asset` 串流載入。
 
 ## 6. 跨環境同步 SOP
 
